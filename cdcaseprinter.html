@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Button</title>
+  </head>
+  <body>
+    <button type="button" onclick="foo()">Create PDF</button>
+    <script src="https://unpkg.com/jspdf@latest/dist/jspdf.umd.min.js"></script>
+    <script>
+      function foo() {
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({
+          orientation: "landscape",
+          unit: "cm",
+          format: "a4",
+        });
+        const width = 24;
+        const height = 12;
+        const x = (pdf.internal.pageSize.getWidth() - width) / 2;
+        const y = (pdf.internal.pageSize.getHeight() - height) / 2;
+
+        pdf.setLineWidth(0.02);
+        pdf.setDrawColor(200, 200, 200);
+        pdf.rect(x, y, width, height);
+        pdf.line(x + width / 2, y, x + width / 2, y + height);
+        pdf.save("hello-world.pdf");
+      }
+    </script>
+  </body>
+</html>
