@@ -24,13 +24,25 @@
       }
 
       async function readAudioFiles(event) {
-        const audioFiles = Array.from(event.target.files).filter(
+        const files = Array.from(event.target.files);
+        const imageFile = files
+          .filter(
+            (file) =>
+              file.type.startsWith("image/") ||
+              /\.(png|jpe?g|gif|webp|bmp)$/i.test(file.name),
+          )
+          .reduce(
+            (largest, file) =>
+              !largest || file.size > largest.size ? file : largest,
+            null,
+          );
+        const audioFiles = files.filter(
           (file) =>
             file.type.startsWith("audio/") ||
             /\.(mp3|m4a|aac|ogg|wav|flac|opus|wma)$/i.test(file.name),
         );
         const md = await getAudioMetadata(audioFiles);
-        printCover(md);
+        printCover(md, imageFile);
         console.log(md);
       }
 
@@ -67,7 +79,7 @@
         return tracks;
       }
 
-      function printCover(metaData) {
+      function printCover(metaData, imageFile) {
         const { jsPDF } = window.jspdf;
         const pdf = new jsPDF({
           orientation: "landscape",
@@ -83,23 +95,70 @@
         pdf.setDrawColor(200, 200, 200);
         pdf.rect(x, y, width, height);
         pdf.line(x + width / 2, y, x + width / 2, y + height);
-        pdf.addPage();
-        const secondPageWidth = 12;
-        const secondPageHeight = 12;
-        const secondPageX =
-          (pdf.internal.pageSize.getWidth() - secondPageWidth) / 2;
-        const secondPageY =
-          (pdf.internal.pageSize.getHeight() - secondPageHeight) / 2;
-        pdf.rect(secondPageX, secondPageY, secondPageWidth, secondPageHeight);
-        const songs = Array.isArray(metaData) ? metaData : [];
-        const songLines = songs.map((song) =>
-          `${song.trackNumber || ""} ${song.trackName || ""}`.trim(),
-        );
-        pdf.setFontSize(10);
-        pdf.text(songLines, secondPageX + 0.4, secondPageY + 0.6, {
-          maxWidth: secondPageWidth - 0.8,
-        });
-        pdf.save("hello-world.pdf");
+        if (imageFile) {
+          const imageUrl = URL.createObjectURL(imageFile);
+          const image = new Image();
+          image.onload = () => {
+            const panelWidth = width / 2;
+            const scale = Math.min(
+              panelWidth / image.width,
+              height / image.height,
+            );
+            const imageWidth = image.width * scale;
+            const imageHeight = image.height * scale;
+            const imageX = x + (panelWidth - imageWidth) / 2;
+            const imageY = y + (height - imageHeight) / 2;
+            pdf.addImage(
+              image,
+              "JPEG",
+              imageX,
+              imageY,
+              imageWidth,
+              imageHeight,
+            );
+            URL.revokeObjectURL(imageUrl);
+            finishCover();
+          };
+          image.onerror = () => {
+            URL.revokeObjectURL(imageUrl);
+            finishCover();
+          };
+          image.src = imageUrl;
+        } else {
+          finishCover();
+        }
+
+        function finishCover() {
+          pdf.addPage();
+          const secondPageWidth = 15;
+          const secondPageHeight = 11.8;
+          const secondPageX =
+            (pdf.internal.pageSize.getWidth() - secondPageWidth) / 2;
+          const secondPageY =
+            (pdf.internal.pageSize.getHeight() - secondPageHeight) / 2;
+          pdf.rect(secondPageX, secondPageY, secondPageWidth, secondPageHeight);
+          pdf.line(
+            secondPageX + 0.6,
+            secondPageY,
+            secondPageX + 0.6,
+            secondPageY + secondPageHeight,
+          );
+          pdf.line(
+            secondPageX + secondPageWidth - 0.6,
+            secondPageY,
+            secondPageX + secondPageWidth - 0.6,
+            secondPageY + secondPageHeight,
+          );
+          const songs = Array.isArray(metaData) ? metaData : [];
+          const songLines = songs.map((song) =>
+            `${song.trackNumber || ""} ${song.trackName || ""}`.trim(),
+          );
+          pdf.setFontSize(10);
+          pdf.text(songLines, secondPageX + 1.4, secondPageY + 0.6, {
+            maxWidth: secondPageWidth - 0.8,
+          });
+          pdf.save("hello-world.pdf");
+        }
       }
     </script>
   </body>
