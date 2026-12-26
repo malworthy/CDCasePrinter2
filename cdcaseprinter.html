@@ -6,7 +6,6 @@
     <title>Button</title>
   </head>
   <body>
-    <button type="button" onclick="printCover()">Create PDF</button>
     <button type="button" onclick="selectFolder()">Select folder</button>
     <input
       id="folderPicker"
@@ -106,7 +105,7 @@
             );
             const imageWidth = image.width * scale;
             const imageHeight = image.height * scale;
-            const imageX = x + (panelWidth - imageWidth) / 2;
+            const imageX = x + panelWidth + (panelWidth - imageWidth) / 2;
             const imageY = y + (height - imageHeight) / 2;
             pdf.addImage(
               image,
@@ -117,48 +116,62 @@
               imageHeight,
             );
             URL.revokeObjectURL(imageUrl);
-            finishCover();
+            backCover(pdf, metaData);
           };
           image.onerror = () => {
             URL.revokeObjectURL(imageUrl);
-            finishCover();
+            backCover(pdf, metaData);
           };
           image.src = imageUrl;
         } else {
-          finishCover();
+          backCover(pdf, metaData);
         }
+      }
 
-        function finishCover() {
-          pdf.addPage();
-          const secondPageWidth = 15;
-          const secondPageHeight = 11.8;
-          const secondPageX =
-            (pdf.internal.pageSize.getWidth() - secondPageWidth) / 2;
-          const secondPageY =
-            (pdf.internal.pageSize.getHeight() - secondPageHeight) / 2;
-          pdf.rect(secondPageX, secondPageY, secondPageWidth, secondPageHeight);
-          pdf.line(
-            secondPageX + 0.6,
-            secondPageY,
-            secondPageX + 0.6,
-            secondPageY + secondPageHeight,
-          );
-          pdf.line(
-            secondPageX + secondPageWidth - 0.6,
-            secondPageY,
-            secondPageX + secondPageWidth - 0.6,
-            secondPageY + secondPageHeight,
-          );
-          const songs = Array.isArray(metaData) ? metaData : [];
-          const songLines = songs.map((song) =>
-            `${song.trackNumber || ""} ${song.trackName || ""}`.trim(),
-          );
-          pdf.setFontSize(10);
-          pdf.text(songLines, secondPageX + 1.4, secondPageY + 0.6, {
-            maxWidth: secondPageWidth - 0.8,
-          });
-          pdf.save("hello-world.pdf");
-        }
+      function backCover(pdf, metaData) {
+        pdf.addPage();
+        const secondPageWidth = 15;
+        const secondPageHeight = 11.8;
+        const secondPageX =
+          (pdf.internal.pageSize.getWidth() - secondPageWidth) / 2;
+        const secondPageY =
+          (pdf.internal.pageSize.getHeight() - secondPageHeight) / 2;
+        pdf.rect(secondPageX, secondPageY, secondPageWidth, secondPageHeight);
+
+        pdf.line(
+          secondPageX + 0.6,
+          secondPageY,
+          secondPageX + 0.6,
+          secondPageY + secondPageHeight,
+        );
+        pdf.line(
+          secondPageX + secondPageWidth - 0.6,
+          secondPageY,
+          secondPageX + secondPageWidth - 0.6,
+          secondPageY + secondPageHeight,
+        );
+
+        // print songs
+        const songs = Array.isArray(metaData) ? metaData : [];
+        const songLines = songs.map((song) =>
+          `${song.trackNumber || ""} ${song.trackName || ""}`.trim(),
+        );
+        pdf.setFontSize(10);
+        pdf.text(songLines, secondPageX + 1.4, secondPageY + 0.6, {
+          maxWidth: secondPageWidth - 0.8,
+        });
+
+        // print text on spine
+        const spineText = `${songs[0].artistName} - ${songs[0].albumName}`;
+        const textWidth = pdf.getTextWidth(spineText);
+        pdf.text(
+          spineText,
+          secondPageX + 0.4,
+          secondPageY + secondPageHeight / 2 + textWidth / 2,
+          { angle: 90, align: "left" },
+        );
+
+        pdf.save("hello-world.pdf");
       }
     </script>
   </body>
