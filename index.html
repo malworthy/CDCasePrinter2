@@ -199,8 +199,8 @@
         const x = (pdf.internal.pageSize.getWidth() - width) / 2;
         const y = (pdf.internal.pageSize.getHeight() - height) / 2;
 
-        pdf.setLineWidth(0.02);
-        pdf.setDrawColor(200, 200, 200);
+        pdf.setLineWidth(0.04);
+        pdf.setDrawColor(100, 100, 100);
         pdf.rect(x, y, width, height);
         pdf.line(x + width / 2, y, x + width / 2, y + height);
 
