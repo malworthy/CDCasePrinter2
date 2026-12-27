@@ -13,18 +13,46 @@
     <main class="container py-4">
       <section class="card shadow-sm">
         <div class="card-body">
-          <div class="mb-3">
-            <label for="rearText" class="form-label"
-              >Front cover - rear text</label
-            >
-            <textarea id="rearText" class="form-control" rows="4"></textarea>
+          <div class="row mb-3">
+            <div class="col-md-6">
+              <label for="artistText" class="form-label">Artist</label>
+              <input id="artistText" class="form-control" type="text" />
+            </div>
+            <div class="col-md-6">
+              <label for="albumText" class="form-label">Album</label>
+              <input id="albumText" class="form-control" type="text" />
+            </div>
           </div>
+          <div class="row mb-3">
+            <div class="col-md-6">
+              <label for="rearText" class="form-label"
+                >Front cover - rear text</label
+              >
+              <textarea id="rearText" class="form-control" rows="15"></textarea>
+            </div>
+            <div class="table-responsive col-md-6">
+              <table class="table table-sm table-striped table-bordered mb-0">
+                <thead>
+                  <tr>
+                    <th scope="col">Track Number</th>
+                    <th scope="col">Song Name</th>
+                    <th scope="col">Length</th>
+                  </tr>
+                </thead>
+                <tbody id="trackTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
           <button
             type="button"
             class="btn btn-primary"
             onclick="selectFolder()"
           >
             Select folder
+          </button>
+          <button type="button" class="btn btn-primary" onclick="generatePDF()">
+            Generate PDF
           </button>
           <input
             id="folderPicker"
@@ -40,8 +68,36 @@
     <script src="https://unpkg.com/jspdf@latest/dist/jspdf.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsmediatags@3.9.7/dist/jsmediatags.min.js"></script>
     <script>
+      let _metaData = [];
+      let _imageFile = "";
       function selectFolder() {
         document.getElementById("folderPicker").click();
+      }
+
+      function generatePDF() {
+        printCover(_metaData, _imageFile);
+      }
+
+      function updateUI(metaData) {
+        if (!metaData || metaData.length === 0) return;
+
+        const firstTrack = metaData[0];
+        document.getElementById("artistText").value =
+          firstTrack.artistName || "";
+        document.getElementById("albumText").value = firstTrack.albumName || "";
+
+        // Update track table
+        const trackTableBody = document.getElementById("trackTableBody");
+        trackTableBody.innerHTML = "";
+        metaData.forEach((track) => {
+          const row = document.createElement("tr");
+          row.innerHTML = `
+            <td>${track.trackNumber || ""}</td>
+            <td>${track.trackName || track.name || ""}</td>
+            <td>${formatSeconds(track.length || 0)}</td>
+          `;
+          trackTableBody.appendChild(row);
+        });
       }
 
       async function readAudioFiles(event) {
@@ -63,7 +119,10 @@
             /\.(mp3|m4a|aac|ogg|wav|flac|opus|wma)$/i.test(file.name),
         );
         const md = await getAudioMetadata(audioFiles);
-        printCover(md, imageFile);
+        _imageFile = imageFile;
+        _metaData = md;
+        updateUI(md);
+        //printCover(md, imageFile);
         console.log(md);
       }
 
