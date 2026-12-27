@@ -71,7 +71,8 @@
         const tracks = await Promise.all(
           audioFiles.map(
             (file) =>
-              new Promise((resolve) => {
+              new Promise(async (resolve) => {
+                const length = await getAudioLength(file);
                 window.jsmediatags.read(file, {
                   onSuccess: ({ tags }) =>
                     resolve({
@@ -79,6 +80,7 @@
                       trackName: tags.title || file.name,
                       albumName: tags.album || "",
                       artistName: tags.artist || "",
+                      length,
                     }),
                   onError: (error) => {
                     console.error(
@@ -90,6 +92,7 @@
                       trackName: file.name,
                       albumName: "",
                       artistName: "",
+                      length,
                     });
                   },
                 });
@@ -98,6 +101,31 @@
         );
         event.target.value = "";
         return tracks;
+      }
+
+      function getAudioLength(file) {
+        return new Promise((resolve) => {
+          const url = URL.createObjectURL(file);
+          const audio = new Audio();
+          audio.preload = "metadata";
+          audio.onloadedmetadata = () => {
+            const length = Number.isFinite(audio.duration) ? audio.duration : 0;
+            URL.revokeObjectURL(url);
+            resolve(length);
+          };
+          audio.onerror = () => {
+            URL.revokeObjectURL(url);
+            resolve(0);
+          };
+          audio.src = url;
+        });
+      }
+
+      function formatSeconds(seconds) {
+        const totalSeconds = Math.max(0, Math.floor(Number(seconds) || 0));
+        const minutes = Math.floor(totalSeconds / 60);
+        const remainingSeconds = totalSeconds % 60;
+        return `${minutes}:${remainingSeconds.toString().padStart(2, "0")}`;
       }
 
       function printCover(metaData, imageFile) {
@@ -116,6 +144,15 @@
         pdf.setDrawColor(200, 200, 200);
         pdf.rect(x, y, width, height);
         pdf.line(x + width / 2, y, x + width / 2, y + height);
+
+        const rearText = document.getElementById("rearText").value;
+        if (rearText) {
+          pdf.setFontSize(10);
+          pdf.text(rearText, x + 0.5, y + 0.8, {
+            maxWidth: width / 2 - 1,
+          });
+        }
+
         if (imageFile) {
           const imageUrl = URL.createObjectURL(imageFile);
           const image = new Image();
@@ -201,12 +238,23 @@
 
         // print songs
         const songLines = songs.map((song) =>
-          `${song.trackNumber || ""} ${song.trackName || ""}`.trim(),
+          `${song.trackNumber || ""} ${song.trackName || ""} ${formatSeconds(song.length || 0)}`.trim(),
         );
         pdf.setFontSize(10);
         pdf.text(songLines, secondPageX + leftMargin, secondPageY + 2.5, {
           maxWidth: secondPageWidth - 0.8,
         });
+
+        const totalLength = songs.reduce(
+          (total, song) => total + (Number(song.length) || 0),
+          0,
+        );
+        const songLineHeight = pdf.getLineHeight() / pdf.internal.scaleFactor;
+        pdf.text(
+          `Total length: ${formatSeconds(totalLength)}`,
+          secondPageX + leftMargin,
+          secondPageY + 2.5 + songLines.length * songLineHeight,
+        );
 
         // print text on spine
         const spineText = `${artistName} - ${albumName}`;
@@ -218,7 +266,18 @@
           { angle: 90, align: "left" },
         );
 
-        pdf.save("hello-world.pdf");
+        pdf.text(
+          spineText,
+          secondPageX + secondPageWidth - 0.4,
+          secondPageY + secondPageHeight / 2 - textWidth / 2,
+          { angle: 270, align: "left" },
+        );
+
+        const filename = `${artistName} - ${albumName}`
+          .replace(/[<>:"/\\|?*\u0000-\u001F]/g, "")
+          .replace(/[. ]+$/g, "")
+          .trim();
+        pdf.save(`${filename || "untitled"}.pdf`);
       }
     </script>
   </body>
