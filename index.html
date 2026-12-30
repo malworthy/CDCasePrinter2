@@ -250,28 +250,18 @@
         });
       }
 
-      function addImage(imageFile, pdf, x, y, width, height, fullArea = false) {
+      function addImage(imageFile, pdf, x, y, width, height) {
         return new Promise((resolve) => {
           const imageUrl = URL.createObjectURL(imageFile);
           const image = new Image();
           image.onload = () => {
-            const panelWidth = fullArea ? width : width / 2;
-            const scale = Math.min(
-              panelWidth / image.width,
-              height / image.height,
-            );
-            const imageWidth = image.width * scale;
-            const imageHeight = height; // image.height * scale;
-            const imageX =
-              x + (fullArea ? 0 : panelWidth) + (panelWidth - imageWidth) / 2;
-            const imageY = y + (height - imageHeight) / 2;
             pdf.addImage(
               image,
               imageFile.type === "image/png" ? "PNG" : "JPEG",
-              imageX,
-              imageY,
-              imageWidth,
-              imageHeight,
+              x,
+              y,
+              width,
+              height,
             );
             URL.revokeObjectURL(imageUrl);
             resolve(true);
@@ -318,7 +308,7 @@
         }
 
         if (imageFile) {
-          await addImage(imageFile, pdf, x, y, width, height);
+          await addImage(imageFile, pdf, x + width / 2, y, width / 2, height);
         }
         await backCover(pdf, metaData, rearImageFile);
       }
@@ -367,7 +357,6 @@
             secondPageY,
             secondPageWidth,
             secondPageHeight,
-            true,
           );
         } else {
           // Print album name and artist
