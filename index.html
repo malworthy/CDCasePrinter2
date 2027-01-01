@@ -12,7 +12,7 @@
   <body class="bg-light">
     <main class="container py-4">
       <h3>CD Case Printer</h3>
-      <h6>Version 2.2</h6>
+      <h6>Version 2.3</h6>
       <section class="card shadow-sm">
         <div class="card-body">
           <div class="row mb-3">
@@ -100,13 +100,64 @@
           ></button>
         </div>
         <div class="card-body">
-          <label for="textColor" class="form-label">Rear Text color</label>
-          <input
-            id="textColor"
-            class="form-control form-control-color"
-            type="color"
-            value="#000000"
-          />
+          <div class="d-flex align-items-center justify-content-between gap-3">
+            <label for="textColor" class="form-label mb-0"
+              >Rear Text color</label
+            >
+            <input
+              id="textColor"
+              class="form-control form-control-color"
+              type="color"
+              value="#000000"
+            />
+          </div>
+          <div
+            class="d-flex align-items-center justify-content-between gap-3 mt-3"
+          >
+            <label for="rearImageOverSpine" class="form-label mb-0"
+              >Rear image over spine</label
+            >
+            <div class="form-check form-switch mb-0">
+              <input
+                id="rearImageOverSpine"
+                class="form-check-input"
+                type="checkbox"
+                role="switch"
+              />
+            </div>
+          </div>
+          <div
+            class="d-flex align-items-center justify-content-between gap-3 mt-3"
+          >
+            <label for="printFrontCover" class="form-label mb-0"
+              >Print front cover</label
+            >
+            <div class="form-check form-switch mb-0">
+              <input
+                id="printFrontCover"
+                class="form-check-input"
+                type="checkbox"
+                role="switch"
+                checked
+              />
+            </div>
+          </div>
+          <div
+            class="d-flex align-items-center justify-content-between gap-3 mt-3"
+          >
+            <label for="printRearCover" class="form-label mb-0"
+              >Print rear cover</label
+            >
+            <div class="form-check form-switch mb-0">
+              <input
+                id="printRearCover"
+                class="form-check-input"
+                type="checkbox"
+                role="switch"
+                checked
+              />
+            </div>
+          </div>
         </div>
         <div class="card-footer text-end">
           <button type="submit" class="btn btn-primary">Done</button>
@@ -137,9 +188,35 @@
         _rearImageFile = imageFile || null;
       }
 
-      function generatePDF() {
-        printCover(_metaData, _imageFile, _rearImageFile);
+      async function generatePDF() {
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({
+          orientation: "landscape",
+          unit: "cm",
+          format: "a4",
+        });
+
+        const printFrontCover =
+          document.getElementById("printFrontCover").checked;
+        const printRearCover =
+          document.getElementById("printRearCover").checked;
+        if (!printFrontCover && !printRearCover) return;
+
+        if (printFrontCover)
+          await printCover(pdf, _metaData, _imageFile, _rearImageFile);
+        if (printFrontCover && printRearCover) pdf.addPage();
+        if (printRearCover) await backCover(pdf, _metaData, _rearImageFile);
+
+        const filename = `${artist()} - ${album()}`
+          .replace(/[<>:"/\\|?*\u0000-\u001F]/g, "")
+          .replace(/[. ]+$/g, "")
+          .trim();
+        pdf.save(`${filename || "untitled"}.pdf`);
+
+        saveRearText();
       }
+      const artist = () => document.getElementById("artistText").value;
+      const album = () => document.getElementById("albumText").value;
 
       function updateUI(metaData) {
         if (!metaData || metaData.length === 0) return;
@@ -161,6 +238,7 @@
           `;
           trackTableBody.appendChild(row);
         });
+        setRearText();
       }
 
       async function readAudioFiles(event) {
@@ -185,8 +263,6 @@
         _imageFile = imageFile;
         _metaData = md;
         updateUI(md);
-        //printCover(md, imageFile);
-        console.log(md);
       }
 
       async function getAudioMetadata(audioFiles) {
@@ -281,14 +357,27 @@
         return `${minutes}:${remainingSeconds.toString().padStart(2, "0")}`;
       }
 
-      async function printCover(metaData, imageFile, rearImageFile) {
-        const { jsPDF } = window.jspdf;
-        const pdf = new jsPDF({
-          orientation: "landscape",
-          unit: "cm",
-          format: "a4",
-        });
+      function saveRearText() {
+        const rearText = document.getElementById("rearText").value;
+        if (!rearText) return;
 
+        const key = `${artist()}${album()}`;
+        if (!key) return;
+        localStorage.setItem(key, rearText);
+      }
+
+      function setRearText() {
+        const key = `${artist()}${album()}`;
+        const text = localStorage.getItem(key);
+        if (!key) return;
+        if (text != null) {
+          document.getElementById("rearText").value = text;
+        } else {
+          document.getElementById("rearText").value = "";
+        }
+      }
+
+      async function printCover(pdf, metaData, imageFile, rearImageFile) {
         const width = 24;
         const height = 12;
         const x = (pdf.internal.pageSize.getWidth() - width) / 2;
@@ -310,17 +399,21 @@
         if (imageFile) {
           await addImage(imageFile, pdf, x + width / 2, y, width / 2, height);
         }
-        await backCover(pdf, metaData, rearImageFile);
+        //await backCover(pdf, metaData, rearImageFile);
       }
 
       async function backCover(pdf, metaData, rearImageFile) {
-        pdf.addPage();
+        //pdf.addPage();
         const secondPageWidth = 15;
         const secondPageHeight = 11.8;
+        const spineWidth = 0.6;
         const secondPageX =
           (pdf.internal.pageSize.getWidth() - secondPageWidth) / 2;
         const secondPageY =
           (pdf.internal.pageSize.getHeight() - secondPageHeight) / 2;
+
+        pdf.setLineWidth(0.04);
+        pdf.setDrawColor(100, 100, 100);
 
         pdf.rect(secondPageX, secondPageY, secondPageWidth, secondPageHeight);
 
@@ -338,8 +431,6 @@
         );
 
         const songs = Array.isArray(metaData) ? metaData : [];
-        const artistName = songs[0].artistName;
-        const albumName = songs[0].albumName;
         const topMargin = 1;
         const leftMargin = 1.4;
 
@@ -350,19 +441,21 @@
         pdf.setTextColor(red, green, blue);
 
         if (rearImageFile) {
+          const overSpine =
+            document.getElementById("rearImageOverSpine").checked;
           await addImage(
             rearImageFile,
             pdf,
-            secondPageX,
+            secondPageX + (overSpine ? 0 : spineWidth),
             secondPageY,
-            secondPageWidth,
+            secondPageWidth - (overSpine ? 0 : spineWidth * 2),
             secondPageHeight,
           );
         } else {
           // Print album name and artist
           pdf.setFontSize(14);
           pdf.text(
-            artistName,
+            artist(),
             secondPageX + leftMargin,
             secondPageY + topMargin,
             {
@@ -372,7 +465,7 @@
           const lineHeight = pdf.getLineHeight() / pdf.internal.scaleFactor;
           pdf.setFontSize(12);
           pdf.text(
-            albumName,
+            album(),
             secondPageX + leftMargin,
             secondPageY + topMargin + lineHeight,
             {
@@ -404,7 +497,7 @@
         // print text on spine
         pdf.setFontSize(10);
 
-        const spineText = `${artistName} - ${albumName}`;
+        const spineText = `${artist()} - ${album()}`;
         const textWidth = pdf.getTextWidth(spineText);
         pdf.text(
           spineText,
@@ -420,11 +513,11 @@
           { angle: 270, align: "left" },
         );
 
-        const filename = `${artistName} - ${albumName}`
-          .replace(/[<>:"/\\|?*\u0000-\u001F]/g, "")
-          .replace(/[. ]+$/g, "")
-          .trim();
-        pdf.save(`${filename || "untitled"}.pdf`);
+        // const filename = `${artist()} - ${album()}`
+        //   .replace(/[<>:"/\\|?*\u0000-\u001F]/g, "")
+        //   .replace(/[. ]+$/g, "")
+        //   .trim();
+        // pdf.save(`${filename || "untitled"}.pdf`);
       }
     </script>
   </body>
